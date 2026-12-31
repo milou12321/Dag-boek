@@ -12,7 +12,7 @@
 main{max-width:34rem;margin:auto;padding:16px 16px 96px}
 h1,h2{font-family:Georgia,serif;font-weight:400;margin:0 0 8px}h1{font-size:1.9rem}h2{font-size:1.25rem;margin-top:26px}
 p{margin:6px 0;color:var(--mute)}
-input,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+select,input,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
 input[type=text],input:not([type]),textarea{width:100%;margin:3px 0}
 button{cursor:pointer}button.p{background:var(--acc);color:var(--on);border-color:var(--acc)}
 .row{display:flex;gap:8px;align-items:center;margin:4px 0}.row>input:not([type=checkbox]),.row>span{flex:1}
@@ -69,6 +69,53 @@ const t=el('textarea',{rows:3,value:JSON.stringify(D),onfocus:e=>e.target.select
 m.append(t,btn('Herstel uit dit vak',()=>{try{const x=JSON.parse(t.value);if(!x.days||!x.goals)throw 0;D=x;save();render()}catch(e){msg.textContent='Dit is geen volledige reservekopie. Plak de hele tekst.'}}),msg)}};
 function render(){const y=scrollY;m.textContent='';if(!ok)m.append(el('div',{className:'box'},'Opslaan lukt niet in deze browser. Wat je nu schrijft gaat verloren.'));views[tab]();
 const n=document.getElementById('n');n.textContent='';Object.keys(views).forEach(k=>{const b=btn(k,()=>{tab=k;render();scrollTo(0,0)});b.setAttribute('aria-current',k===tab);n.append(b)});scrollTo(0,y)}
+const today=()=>iso(new Date());
+function cyc(){const s=new Set(D.period),st=[...s].sort().filter(x=>!s.has(add(x,-1))&&!s.has(add(x,-2))&&x<=today());
+const g=st.slice(1).map((x,i)=>Math.round((at(x)-at(st[i]))/864e5)).filter(n=>n>=15&&n<=60).slice(-6);
+return{st,len:g.length?Math.round(g.reduce((a,b)=>a+b)/g.length):28}}
+const FASE=['Menstruatie','Folliculaire fase','Rond de eisprong','Luteale fase (PMS)'];
+const begin=len=>[1,6,len-15,len-6];
+function fase(d){const{st,len}=cyc(),s=st.filter(x=>x<=d).pop();if(!s)return;const n=Math.round((at(d)-at(s))/864e5)+1;if(n>len+7)return;const b=begin(len);return n>=b[3]?3:n>=b[2]?2:n>=b[1]?1:0}
+function parse(text,word){const M='jan feb ma?r apr m(?:ay|ei) jun jul aug sep o[ck]t nov dec'.split(' '),out=new Set();
+const mk=(y,mo,d)=>{const x=new Date(y,mo-1,d,12);if(y>2000&&x.getMonth()===mo-1&&x.getDate()===+d&&iso(x)<=iso(new Date()))return iso(x)};
+const mnd=n=>M.findIndex(r=>RegExp('^'+r,'i').test(n))+1;
+for(const line of text.split('\n')){if(word&&!line.toLowerCase().includes(word.toLowerCase()))continue;
+const f=[...line.matchAll(/(\d{4})-(\d\d?)-(\d\d?)|(\d\d?)[-\/.](\d\d?)[-\/.](\d{4})|(\d\d?)[ -]([a-z]{3,})\.?[ -,]+(\d{4})|([a-z]{3,})\.? (\d\d?),? (\d{4})/gi)].map(a=>a[1]?mk(+a[1],+a[2],+a[3]):a[4]?mk(+a[6],+a[5],+a[4]):a[7]?mk(+a[9],mnd(a[8]),+a[7]):mk(+a[12],mnd(a[10]),+a[11])).filter(Boolean);
+if(f.length===2&&f[1]>f[0]&&at(f[1])-at(f[0])<12*864e5)for(let d=f[0];d<=f[1];d=add(d,1))out.add(d);else f.forEach(d=>out.add(d))}
+return[...out].sort()}
+function ics(sel){const{st,len}=cyc(),last=st[st.length-1],L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Dagboek//NL'];
+const esc=s=>s.replace(/([\\;,])/g,'\\$1').replace(/\n/g,'\\n');
+for(let c=0;c<5;c++)sel.forEach(r=>{const d=add(last,c*len+begin(len)[r.f]-1+r.n-1);if(d<today()||d>add(today(),100))return;
+L.push('BEGIN:VEVENT',`UID:dagboek-${r.f}-${r.n}-${d}`,'DTSTAMP:'+new Date().toISOString().replace(/[-:]|\.\d+/g,''),'DTSTART;VALUE=DATE:'+d.replace(/-/g,''),'SUMMARY:'+esc(r.t),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+esc(r.t),'TRIGGER:PT9H','END:VALARM','END:VEVENT')});
+return L.concat('END:VCALENDAR').join('\r\n')}
+const oudC=views.Cyclus;
+views.Cyclus=()=>{oudC();D.remind=D.remind||[];
+m.append(h('Herinneringen'),p('Kies een fase, de dag binnen die fase en je tekst. Zet ze daarna in je agenda.'));
+D.remind.forEach((r,i)=>m.append(el('div',{className:'row'},el('span',{},`${FASE[r.f]}, dag ${r.n}: ${r.t}`),btn('Wis',()=>{D.remind.splice(i,1);save();render()}))));
+const f=el('select',{},...FASE.map((x,i)=>el('option',{value:i},x))),n=el('input',{type:'number',min:1,max:14,value:1}),t=el('input',{placeholder:'Bv. plan extra rust'}),msg=p('');
+f.setAttribute('aria-label','Fase');n.setAttribute('aria-label','Dag binnen de fase');
+m.append(el('div',{className:'row'},f,n),t,btn('Voeg herinnering toe',()=>{if(t.value.trim()){D.remind.push({f:+f.value,n:Math.max(1,+n.value||1),t:t.value.trim()});save();render()}}),
+btn('Zet in mijn agenda',()=>{if(!cyc().st.length||!D.remind.length){msg.textContent='Noteer eerst een menstruatie en minstens één herinnering.';return}
+const a=el('a',{href:URL.createObjectURL(new Blob([ics(D.remind)],{type:'text/calendar'})),download:'cyclus.ics'});document.body.append(a);a.click();a.remove()},'p'),msg);
+m.append(h('Importeren uit Maya'),p('Kies je exportbestand (tekst of CSV) of plak de tekst. Controleer de datums voor je ze toevoegt.'));
+const file=el('input',{type:'file',accept:'.csv,.txt,text/*'}),area=el('textarea',{rows:4,placeholder:'Of plak hier'}),word=el('input',{placeholder:'Alleen regels met dit woord (bv. period)'}),uit=el('div');
+file.onchange=async()=>{if(file.files[0])area.value=await file.files[0].text()};
+m.append(file,area,word,btn('Zoek datums',()=>{const x=parse(area.value,word.value.trim());uit.textContent='';
+uit.append(p(x.length?`${x.length} datums: ${x.map(d=>nl(d,{day:'numeric',month:'short',year:'numeric'})).join(', ')}`:'Geen datums gevonden.'));
+if(x.length)uit.append(btn('Voeg toe als menstruatiedagen',()=>{D.period=[...new Set([...D.period,...x])];save();render()},'p'))}),uit)};
+const oudA=views.Advies;
+views.Advies=()=>{oudA();m.append(h('Patronen uit je dagboek'));const per={},tel={};
+for(const[d,v]of Object.entries(D.days)){const f=fase(d);for(const s of new Set(v.sym.map(x=>x.toLowerCase()))){tel[s]=(tel[s]||0)+1;if(f!==undefined){per[s]=per[s]||[0,0,0,0];per[s][f]++}}}
+const tips=[],nu=fase(today());
+for(const[s,a]of Object.entries(per)){const tot=a.reduce((x,y)=>x+y),f=a.indexOf(Math.max(...a));if(tot<3||a[f]/tot<.6)continue;
+tips.push(`‘${s}’ noteer je vooral in deze fase: ${FASE[f].toLowerCase()} (${a[f]} van ${tot} keer).`+(nu!==undefined&&(nu+1)%4===f?' Die fase komt eraan, dus plan alvast wat jou helpt.':''))}
+for(const[s,n]of Object.entries(tel))if(n>=3&&!D.tips[s]?.text)tips.push(`‘${s}’ komt vaker terug (${n} keer). Schrijf op wat je toen hielp.`);
+if((tel.moe||0)+(tel.vermoeid||0)+(tel.vermoeidheid||0)>=3)tips.push('Je noteert vaker vermoeidheid. Kijk bij Rust welk type je mist, en bespreek het met je huisarts als het aanhoudt.');
+(tips.length?tips:['Nog te weinig gegevens. Na een paar weken noteren zie je hier patronen.']).forEach(x=>m.append(el('div',{className:'box'},x)))};
+const RUST=[['Lichamelijk','slapen, dutje, rustig rekken'],['Mentaal','hoofd leegschrijven, pauze tussen taken'],['Zintuiglijk','schermen uit, stilte, gedimd licht'],['Emotioneel','eerlijk zeggen hoe het gaat, nee zeggen'],['Sociaal','alleen zijn, of tijd met iemand bij wie niets hoeft'],['Creatief','natuur, muziek, iets moois bekijken'],['Spiritueel','meditatie, bidden, stilstaan bij wat betekenis geeft']];
+views.Rust=()=>{D.rest=D.rest||{};m.append(el('h1',{},'Rust'),p('Zeven soorten rust. Vul aan met wat voor jou werkt.'));
+RUST.forEach(([k,s])=>m.append(h(k),p('Suggesties: '+s+'.'),field(D.rest[k],v=>D.rest[k]=v,'Wat mij helpt…',true)))};
+const doel=views.Doelen;delete views.Doelen;views.Doelen=doel;
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 navigator.storage?.persist?.();
