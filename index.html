@@ -22,6 +22,8 @@ nav button{flex:1;border:0;border-radius:0;padding:14px 2px;background:none;colo
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.cal button{padding:8px 0;border-radius:50%;aspect-ratio:1}
 .cal .on{background:var(--per);border-color:var(--per);color:var(--bg)}.cal .next{border:2px dashed var(--per)}
 nav button{font-size:.8rem;min-width:0}summary{cursor:pointer;font-weight:700}.bar{font-size:.85rem;margin:6px 0}.bar b{display:block;height:8px;background:var(--line);border-radius:4px}.bar i{display:block;height:100%;background:var(--acc);border-radius:4px}
+.cal small{display:block;font-size:.55rem;line-height:1;letter-spacing:-1px}.kies{display:flex;flex-wrap:wrap;gap:6px}
+nav button{font-size:.7rem;padding:14px 0}.kies select,.row select{flex:1;min-width:0}
 </style></head><body><main id="m"></main><nav id="n"></nav>
 <script>
 const K='dagboek1';let D={days:{},tips:{},period:[],goals:{week:[],jaar:[]},reviews:{}},ok=true;
@@ -38,13 +40,18 @@ const h=(t)=>el('h2',{},t),p=t=>el('p',{},t),btn=(t,f,c)=>el('button',{type:'but
 function field(val,set,ph,area){const e=el(area?'textarea':'input',{value:val||'',placeholder:ph,rows:3});e.setAttribute('aria-label',ph);e.oninput=()=>{set(e.value);save()};return e}
 const day=()=>D.days[date]||(D.days[date]={sym:[],dank:['','','','',''],note:''});
 function adder(ph,fn){const i=el('input',{placeholder:ph});const go=()=>{const v=i.value.trim();if(v){fn(v);save();render()}};i.onkeydown=e=>{if(e.key==='Enter')go()};return el('div',{className:'row'},i,btn('Voeg toe',go,'p'))}
+let sel='';const STERK=['Niet ongesteld','Spotting','Licht','Normaal','Hevig','Zeer hevig'];
 const views={
 Vandaag(){const d=day();const pick=el('input',{type:'date',value:date});pick.onchange=()=>{if(pick.value){date=pick.value;render()}};
-m.append(el('h1',{},nl(date,{weekday:'long',day:'numeric',month:'long'})),pick,h('Hoe voel je je?'));
-d.sym.forEach((s,i)=>{const t=D.tips[s.toLowerCase()];const b=el('div',{className:'box'},el('div',{className:'row'},el('span',{},el('b',{},s)),btn('Wis',()=>{d.sym.splice(i,1);save();render()})));
-b.append(t&&t.text?'Jouw aanbeveling: '+t.text:'Nog geen aanbeveling. Voeg die toe bij Advies.');m.append(b)});
-m.append(adder('Symptoom, bv. PMS',v=>d.sym.push(v)),h('Vijf dingen waar je dankbaar voor bent'));
+m.append(el('h1',{},nl(date,{weekday:'long',day:'numeric',month:'long'})),pick);
+m.append(h('Vijf dingen waar je dankbaar voor bent'));
 d.dank.forEach((x,i)=>m.append(field(x,v=>d.dank[i]=v,(i+1)+'. Ik ben dankbaar voor…')));
+m.append(h('Ik was geweldig'));d.top=d.top||['','',''];d.top.forEach((x,i)=>m.append(field(x,v=>d.top[i]=v,(i+1)+'. Ik was geweldig omdat…')));
+m.append(h('Hoe voel je je?'));
+d.sym.forEach((s,i)=>{const t=D.tips[s.toLowerCase()];const b=el('div',{className:'box'},el('div',{className:'row'},el('span',{},el('b',{},s)),btn('Wis',()=>{d.sym.splice(i,1);save();render()})));
+b.append(t&&t.text?'Jouw aanbeveling: '+t.text:'Nog geen aanbeveling. Voeg die toe bij Advies.');extra(b,s);m.append(b)});
+m.append(adder('Symptoom, bv. PMS',v=>d.sym.push(v)));
+const al=new Set(d.sym.map(x=>x.toLowerCase()));m.append(el('div',{className:'kies'},...namen().filter(k=>!al.has(k)).slice(0,8).map(k=>btn('+ '+k,()=>{d.sym.push(k);save();render()}))));
 m.append(h('Notities'),field(d.note,v=>d.note=v,'Schrijf hier…',true))},
 Advies(){m.append(el('h1',{},'Advies'),p('Per symptoom schrijf je zelf wat je helpt.'));
 const count={};Object.values(D.days).forEach(d=>d.sym.forEach(s=>{const k=s.toLowerCase();count[k]=(count[k]||0)+1;D.tips[k]||(D.tips[k]={name:s,text:''})}));
@@ -53,14 +60,16 @@ m.append(h('Nieuw symptoom'),adder('Symptoom',v=>D.tips[v.toLowerCase()]||(D.tip
 Cyclus(){const set=new Set(D.period);const starts=[...set].sort().filter(s=>!set.has(add(s,-1))&&!set.has(add(s,-2)));
 const gaps=starts.slice(1).map((s,i)=>Math.round((at(s)-at(starts[i]))/864e5)).filter(g=>g>=15&&g<=60).slice(-6);
 const avg=gaps.length?Math.round(gaps.reduce((a,b)=>a+b)/gaps.length):28;const last=starts.filter(s=>s<=iso(new Date())).pop();const next=last&&add(last,avg);
-m.append(el('h1',{},'Cyclus'),p('Tik op elke dag dat je menstrueert.'));
+m.append(el('h1',{},'Cyclus'),p('Tik op een dag en kies hoe hevig je menstrueert.'));
 if(last){const n=Math.round((at(iso(new Date()))-at(last))/864e5)+1;m.append(el('div',{className:'box'},`Vandaag is cyclusdag ${n}.\nVolgende menstruatie rond ${nl(next)}.\n${gaps.length?'Gemiddelde cyclus: '+avg+' dagen.':'Schatting met 28 dagen, tot er meer gegevens zijn.'}`),p('Dit is een schatting, niet geschikt als anticonceptie.'))}
 const move=n=>{const d=at(month+'-15');d.setMonth(d.getMonth()+n);month=iso(d).slice(0,7);render()};
 m.append(el('div',{className:'row'},btn('‹',()=>move(-1)),el('span',{},nl(month+'-01',{month:'long',year:'numeric'})),btn('›',()=>move(1))));
 const g=el('div',{className:'cal'});['ma','di','wo','do','vr','za','zo'].forEach(x=>g.append(el('span',{},x)));
 for(let i=(at(month+'-01').getDay()+6)%7;i>0;i--)g.append(el('span'));
-for(let s=month+'-01';s.startsWith(month);s=add(s,1)){const b=btn(+s.slice(8),()=>{set.has(s)?set.delete(s):set.add(s);D.period=[...set];save();render()},set.has(s)?'on':next&&s>=next&&s<add(next,5)?'next':'');b.setAttribute('aria-pressed',set.has(s));b.setAttribute('aria-label',nl(s));g.append(b)}
-m.append(g,p('Gevuld: genoteerd. Stippellijn: verwacht.'))},
+for(let s=month+'-01';s.startsWith(month);s=add(s,1)){const b=btn(+s.slice(8),()=>{sel=s;render()},set.has(s)?'on':next&&s>=next&&s<add(next,5)?'next':'');b.setAttribute('aria-pressed',set.has(s));b.setAttribute('aria-label',nl(s));g.append(b)}
+const lv=(D.flow||{});[...g.querySelectorAll?g.querySelectorAll('button'):[]].forEach((b,i)=>{const d=month+'-'+String(i+1).padStart(2,'0');if(lv[d])b.append(el('small',{},'•'.repeat(lv[d])));if(d===sel)b.style.outline='3px solid var(--acc)'});
+m.append(g);if(sel&&sel.startsWith(month)){m.append(el('div',{className:'box'},el('b',{},nl(sel)+(lv[sel]?': '+STERK[lv[sel]]:set.has(sel)?': menstruatie, hevigheid niet ingevuld':''))));const k=el('div',{className:'kies'});STERK.forEach((t,i)=>{const b=btn(i?'•'.repeat(i)+' '+t:t,()=>{D.flow=D.flow||{};i?D.flow[sel]=i:delete D.flow[sel];i>1?set.add(sel):set.delete(sel);D.period=[...set];save();render()},(lv[sel]||0)===i&&(i||!set.has(sel))?'p':'');k.append(b)});m.append(k)}
+m.append(p('Gevuld: genoteerd. Stippellijn: verwacht.'))},
 Doelen(){const now=iso(new Date()),week=add(now,-((at(now).getDay()+6)%7)),mo=now.slice(0,7);m.append(el('h1',{},'Doelen'));
 for(const[key,title]of[['week','Weekdoelen'],['jaar','Jaardoelen']]){m.append(h(title));D.goals[key].forEach((g,i)=>{const c=el('input',{type:'checkbox',checked:g.done});c.onchange=()=>{g.done=c.checked;save()};m.append(el('label',{className:'row'},c,el('span',{},g.t),btn('Wis',()=>{D.goals[key].splice(i,1);save();render()})))});m.append(adder('Nieuw doel',v=>D.goals[key].push({t:v,done:false})))}
 for(const[id,title,q]of[['w'+week,'Weekreview (week van '+nl(week)+')','Wat ging goed? Wat neem je mee?'],['m'+mo,'Maandreview ('+nl(now,{month:'long'})+')','Loop je jaardoelen na. Wat is de volgende stap?']]){const r=D.reviews[id]||(D.reviews[id]={text:'',done:false});
@@ -83,8 +92,9 @@ const f=[...line.matchAll(/(\d{4})-(\d\d?)-(\d\d?)|(\d\d?)[-\/.](\d\d?)[-\/.](\d
 if(f.length===2&&f[1]>f[0]&&at(f[1])-at(f[0])<12*864e5)for(let d=f[0];d<=f[1];d=add(d,1))out.add(d);else f.forEach(d=>out.add(d))}
 return[...out].sort()}
 const NL={breast_tenderness:'gevoelige borsten',sweaty:'zweten',cramps:'krampen',headache:'hoofdpijn',swelling:'zwelling',mucus:'afscheiding',achy:'pijnlijk',bloated:'opgeblazen',constipation:'verstopping',tired:'moe',nausea:'misselijk',gas:'winderigheid',acne:'acne',weak:'slap',irritated:'geïrriteerd',cranky:'humeurig',frustrated:'gefrustreerd',sleepy:'slaperig',forgetful:'vergeetachtig',emotional:'emotioneel',peaceful:'vredig',happy:'blij',lazy:'futloos',anxious:'angstig',stressed:'gestrest'};
-function maya(text){const out={period:[],sym:{}};let sec='';
+function maya(text){const out={period:[],sym:{},flow:{}};let sec='';
 for(const raw of text.split('\n')){const l=raw.trim();if(/^[a-z_]+$/.test(l)){if(l!=='date')sec=l;continue}
+if(sec==='flow_strengths'){const[a,v]=l.split(','),d=parse(a,'')[0];if(d&&+v>=1&&+v<=5)out.flow[d]=+v}
 if(sec==='history_dates')out.period.push(...parse(l,''));
 else if(sec==='symptoms'||sec==='moods'){const[a,...r]=l.split(','),d=parse(a,'')[0];if(d)for(const x of r){const k=x.trim();if(k)(out.sym[d]=out.sym[d]||new Set()).add(NL[k]||k.replace(/_/g,' '))}}}
 return out}
@@ -128,7 +138,7 @@ const groepen=[...FASE.map((t,i)=>[t,lijst.filter(x=>x.f===i)]),['Geen duidelijk
 for(const[titel,l]of groepen){if(!l.length)continue;m.append(h(titel));for(const x of l){const t=D.tips[x.k]||{name:x.k,text:''};
 const box=el('details',{className:'box'},el('summary',{},`${t.name} · ${x.n}×${t.text?' · advies ✓':''}`)),max=Math.max(...x.r)||1;
 x.a.forEach((c,i)=>{const bar=el('i');bar.style.width=Math.round(x.r[i]/max*100)+'%';box.append(el('div',{className:'bar'},el('span',{},`${FASE[i]}: ${c}×`),el('b',{},bar)))});
-box.append(field(t.text,v=>{t.text=v;D.tips[x.k]=t;},'Wat helpt mij?',true));m.append(box)}}
+const sc=score(x.k);if(sc)box.append(p(sc));box.append(field(t.text,v=>{t.text=v;D.tips[x.k]=t;},'Wat helpt mij?',true));m.append(box)}}
 m.append(p('De balk houdt rekening met hoe lang een fase duurt. Dit is geen medisch advies.'),h('Nieuw symptoom'),adder('Symptoom',v=>D.tips[v.toLowerCase()]||(D.tips[v.toLowerCase()]={name:v,text:''})))};
 const oudC2=views.Cyclus;
 views.Cyclus=()=>{oudC2();const{st,len}=cyc(),last=st[st.length-1];if(!last)return;const P=patronen(),blok=[];
@@ -141,11 +151,44 @@ views.Vandaag=()=>{oudV();const d=day();m.append(h('Morgen'),field(d.morgen,v=>d
 views.Instellingen=()=>{m.append(el('h1',{},'Instellingen'));m.append(h('Importeren uit Maya'),p('Kies je exportbestand (tekst of CSV) of plak de tekst. Alleen de afgelopen 2 jaar wordt toegevoegd.'));
 const file=el('input',{type:'file',accept:'.csv,.txt,text/*'}),area=el('textarea',{rows:4,placeholder:'Of plak hier'}),word=el('input',{placeholder:'Alleen regels met dit woord (bv. period)'}),uit=el('div');
 file.onchange=async()=>{if(file.files[0])area.value=await file.files[0].text()};
-m.append(file,area,word,btn('Zoek datums',()=>{const my=/history_dates/.test(area.value)&&maya(area.value);const x=my?[...new Set(my.period)].sort():parse(area.value,word.value.trim());const grens=(new Date().getFullYear()-2)+today().slice(4);for(let i=x.length-1;i>=0;i--)if(x[i]<grens)x.splice(i,1);if(my)for(const d in my.sym)if(d<grens)delete my.sym[d];const nS=my?Object.keys(my.sym).length:0;const ook=el('input',{type:'checkbox',checked:true});uit.textContent='';
+m.append(file,area,word,btn('Zoek datums',()=>{const my=/history_dates/.test(area.value)&&maya(area.value);const x=my?[...new Set(my.period)].sort():parse(area.value,word.value.trim());const grens=(new Date().getFullYear()-2)+today().slice(4);for(let i=x.length-1;i>=0;i--)if(x[i]<grens)x.splice(i,1);if(my)for(const o of[my.sym,my.flow])for(const d in o)if(d<grens)delete o[d];const nS=my?Object.keys(my.sym).length:0;const ook=el('input',{type:'checkbox',checked:true});uit.textContent='';
 uit.append(p(x.length?`${x.length} menstruatiedagen, van ${nl(x[0],{month:'long',year:'numeric'})} tot en met ${nl(x[x.length-1],{day:'numeric',month:'long',year:'numeric'})}.`:'Geen datums gevonden.'));
-if(nS)uit.append(el('label',{className:'row'},ook,el('span',{},`Ook symptomen en stemmingen van ${nS} dagen`)));if(x.length)uit.append(btn('Voeg toe',()=>{D.period=[...new Set([...D.period,...x])];if(nS&&ook.checked)voegSym(my.sym);save();render();alertOk()},'p'))}),uit);m.append(h('Reservekopie'),p('Kopieer deze tekst en bewaar hem veilig. Plak een kopie terug om te herstellen.'));
+if(nS)uit.append(el('label',{className:'row'},ook,el('span',{},`Ook symptomen en stemmingen van ${nS} dagen`)));if(x.length)uit.append(btn('Voeg toe',()=>{D.period=[...new Set([...D.period,...x])];if(my)D.flow=Object.assign({},my.flow,D.flow);if(nS&&ook.checked)voegSym(my.sym);save();render();alertOk()},'p'))}),uit);m.append(h('Reservekopie'),p('Kopieer deze tekst en bewaar hem veilig. Plak een kopie terug om te herstellen.'));
 const t=el('textarea',{rows:3,value:JSON.stringify(D),onfocus:e=>e.target.select()});t.setAttribute('aria-label','Reservekopie');const msg=p('');
 m.append(t,btn('Herstel uit dit vak',()=>{try{const x=JSON.parse(t.value);if(!x.days||!x.goals)throw 0;D=x;save();render()}catch(e){msg.textContent='Dit is geen volledige reservekopie. Plak de hele tekst.'}}),msg)};
+const maandag=d=>add(d,-((at(d).getDay()+6)%7));
+function kies(label,opts,val,set){const s=el('select',{},...opts.map(([v,t])=>el('option',{value:v},t)));s.value=val??'';s.setAttribute('aria-label',label);s.onchange=()=>{set(s.value);save()};return s}
+function extra(b,k){const d=day();k=k.toLowerCase();d.erg=d.erg||{};d.hielp=d.hielp||{};
+b.append(el('div',{className:'row'},kies('Hoe erg',[['','Hoe erg?'],['1','Licht'],['2','Matig'],['3','Zwaar']],d.erg[k],v=>d.erg[k]=v),kies('Hielp je advies',[['','Advies hielp?'],['ja','Hielp wel'],['nee','Hielp niet']],d.hielp[k],v=>d.hielp[k]=v)))}
+function score(k){let e=0,n=0,ja=0,t=0;for(const d of Object.values(D.days)){if(d.erg?.[k]){e+=+d.erg[k];n++}if(d.hielp?.[k]){t++;if(d.hielp[k]==='ja')ja++}}
+return[n?`Gemiddeld ${['licht','matig','zwaar'][Math.round(e/n)-1]}.`:'',t?`Advies hielp ${ja} van ${t} keer.`:''].join(' ').trim()}
+const namen=()=>patronen().map(x=>x.k);
+function voegSamen(van,naar){if(!van||!naar||van===naar)return;for(const d of Object.values(D.days)){if(!d.sym.some(x=>x.toLowerCase()===van))continue;const heeft=d.sym.some(x=>x.toLowerCase()===naar);d.sym=d.sym.filter(x=>x.toLowerCase()!==van);if(!heeft)d.sym.push(naar);for(const o of[d.erg,d.hielp])if(o&&o[van]){o[naar]=o[naar]||o[van];delete o[van]}}
+const a=D.tips[van];if(a){const b=D.tips[naar]||(D.tips[naar]={name:naar,text:''});if(a.text&&a.text!==b.text)b.text=[b.text,a.text].filter(Boolean).join('\n');delete D.tips[van]}}
+const v0=views.Vandaag;
+views.Vandaag=()=>{v0();const d=day(),na=m.children[2]||null,voor=D.days[add(date,-1)]?.morgen;
+if(voor)m.insertBefore(el('div',{className:'box'},el('b',{},'Dit schreef je gisteren over vandaag'),'\n'+voor),na);
+if(!D.backup||D.backup<add(today(),-14))m.insertBefore(el('div',{className:'box'},D.backup?`Laatste reservekopie: ${nl(D.backup)}. `:'Je hebt nog geen reservekopie. ','Maak er een via ⚙.'),na)};
+const g0=views.Doelen;
+views.Doelen=()=>{const w=maandag(today());D.weeks=D.weeks||{};if(D.goals.weekVan!==w){if(D.goals.weekVan){D.weeks[D.goals.weekVan]=D.goals.week;D.goals.week=[]}D.goals.weekVan=w;save()}
+g0();const vorige=Object.keys(D.weeks).sort().pop(),open=(D.weeks[vorige]||[]).filter(g=>!g.done&&!D.goals.week.some(x=>x.t===g.t));
+if(open.length)m.append(btn(`Neem ${open.length} open weekdoel(en) mee`,()=>{D.goals.week.push(...open.map(g=>({t:g.t,done:false})));save();render()}))};
+let zoek='';
+views.Terug=()=>{m.append(el('h1',{},'Terugkijken'));const i=el('input',{value:zoek,placeholder:'Zoek op woord, bv. wandelen'}),uit=el('div');
+const toon=()=>{uit.textContent='';const q=zoek.toLowerCase(),alles=[];
+for(const[d,v]of Object.entries(D.days)){const r=[['Dankbaar',v.dank],['Geweldig',v.top||[]],['Symptomen',v.sym],['Notitie',[v.note]],['Morgen',[v.morgen]]].map(([t,a])=>{const x=a.filter(Boolean).join(', ');return x?`${t}: ${x}`:''}).filter(Boolean).join('\n');if(r)alles.push([d,nl(d,{weekday:'short',day:'numeric',month:'long',year:'numeric'}),r])}
+for(const[k,r]of Object.entries(D.reviews))if(r.text)alles.push([k[0]==='m'?k.slice(1)+'-31':k.slice(1),k[0]==='m'?'Maandreview '+nl(k.slice(1)+'-01',{month:'long',year:'numeric'}):'Weekreview '+nl(k.slice(1)),r.text]);
+for(const[w,l]of Object.entries(D.weeks||{}))if(l.length)alles.push([w,'Weekdoelen '+nl(w),l.map(g=>(g.done?'✓ ':'○ ')+g.t).join('\n')]);
+const hit=alles.filter(x=>(x[1]+x[2]).toLowerCase().includes(q)).sort((a,b)=>b[0].localeCompare(a[0]));
+uit.append(p(hit.length?`${hit.length} gevonden${hit.length>30?', de nieuwste 30 staan hieronder':''}.`:'Niets gevonden.'),...hit.slice(0,30).map(x=>el('div',{className:'box'},el('b',{},x[1]),'\n'+x[2])))};
+i.setAttribute('aria-label','Zoeken');i.oninput=()=>{zoek=i.value;toon()};m.append(i,uit);toon()};
+const i0=views.Instellingen;delete views.Instellingen;
+views.Instellingen=()=>{i0();const msg=p(D.backup?'Laatste reservekopie: '+nl(D.backup):'');
+const f=el('input',{type:'file',accept:'.json,application/json'});f.setAttribute('aria-label','Herstel uit bestand');
+f.onchange=async()=>{try{const x=JSON.parse(await f.files[0].text());if(!x.days||!x.goals)throw 0;D=x;save();render()}catch(e){msg.textContent='Dit bestand is geen reservekopie.'}};
+m.append(h('Reservekopie als bestand'),btn('Bewaar bestand',()=>{D.backup=today();save();const a=el('a',{href:URL.createObjectURL(new Blob([JSON.stringify(D)],{type:'application/json'})),download:`dagboek-${today()}.json`});document.body.append(a);a.click();a.remove();msg.textContent='Controleer of het bestand in Downloads of Bestanden staat.'},'p'),p('Herstellen uit een bestand vervangt je huidige gegevens:'),f,msg);
+const opts=[['','Kies symptoom'],...namen().sort().map(k=>[k,k])];let van='',naar='';
+m.append(h('Symptomen samenvoegen'),p('Dubbele namen, bv. moe en vermoeid. Maak eerst een reservekopie.'),kies('Vervang dit',opts,'',v=>van=v),p('wordt voortaan:'),kies('Door dit',opts,'',v=>naar=v),btn('Voeg samen',()=>{voegSamen(van,naar);save();render()}))};
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 navigator.storage?.persist?.();
