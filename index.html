@@ -5,9 +5,9 @@
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="theme-color" content="#4b47a8">
 <meta name="claude:search" content="Een Nederlands dagboek voor op de telefoon. Je noteert symptomen en eigen aanbevelingen, vijf dingen van dankbaarheid, je menstruatiecyclus en week- en jaardoelen. Gegevens blijven in de browser van het toestel.">
 <style>
-:root{--bg:#eef1f8;--card:#fff;--ink:#23264a;--mute:#646886;--line:#cfd4e8;--acc:#4b47a8;--on:#fff;--per:#a8325e;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#161830;--card:#21244a;--ink:#eceefa;--mute:#a9adcf;--line:#3a3e6c;--acc:#aaa5ff;--on:#161830;--per:#f08ab0}}
-:root[data-theme=dark]{--bg:#161830;--card:#21244a;--ink:#eceefa;--mute:#a9adcf;--line:#3a3e6c;--acc:#aaa5ff;--on:#161830;--per:#f08ab0}
+:root{--bg:#eef1f8;--card:#fff;--ink:#23264a;--mute:#646886;--line:#cfd4e8;--acc:#4b47a8;--on:#fff;--per:#6a3fa8;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#161830;--card:#21244a;--ink:#eceefa;--mute:#a9adcf;--line:#3a3e6c;--acc:#aaa5ff;--on:#161830;--per:#c4a6ff}}
+:root[data-theme=dark]{--bg:#161830;--card:#21244a;--ink:#eceefa;--mute:#a9adcf;--line:#3a3e6c;--acc:#aaa5ff;--on:#161830;--per:#c4a6ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
 main{max-width:34rem;margin:auto;padding:16px 16px 96px}
 h1,h2{font-family:Georgia,serif;font-weight:400;margin:0 0 8px}h1{font-size:1.9rem}h2{font-size:1.25rem;margin-top:26px}
@@ -24,6 +24,12 @@ nav button{flex:1;border:0;border-radius:0;padding:14px 2px;background:none;colo
 nav button{font-size:.8rem;min-width:0}summary{cursor:pointer;font-weight:700}.bar{font-size:.85rem;margin:6px 0}.bar b{display:block;height:8px;background:var(--line);border-radius:4px}.bar i{display:block;height:100%;background:var(--acc);border-radius:4px}
 .cal small{display:block;font-size:.55rem;line-height:1;letter-spacing:-1px}.kies{display:flex;flex-wrap:wrap;gap:6px}
 nav button{font-size:.7rem;padding:14px 0}.kies select,.row select{flex:1;min-width:0}
+.held{border-radius:18px;padding:20px;color:#fff;display:flex;flex-direction:column;margin:10px 0}.held strong{font:2rem Georgia,serif}
+.fase{background:color-mix(in srgb,var(--c) 14%,var(--card));border-radius:18px;padding:14px;margin:12px 0}.fase h2{margin:0;color:color-mix(in srgb,var(--c) 45%,var(--ink))}.fase p{margin:0 0 8px}
+.dag{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:12px;padding:8px 10px;margin-top:6px}.dag.nu{outline:2px solid var(--c)}
+.datum{width:44px;height:44px;flex:none;border-radius:50%;background:var(--c);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}.datum small{font-size:.65rem}
+.leeg{color:var(--mute);font-size:.85rem}.tip{background:var(--card);border-left:4px solid var(--c,var(--acc));padding:8px 10px;margin:6px 0;white-space:pre-wrap}
+nav button{font-size:.65rem}
 </style></head><body><main id="m"></main><nav id="n"></nav>
 <script>
 const K='dagboek1';let D={days:{},tips:{},period:[],goals:{week:[],jaar:[]},reviews:{}},ok=true;
@@ -138,7 +144,7 @@ const groepen=[...FASE.map((t,i)=>[t,lijst.filter(x=>x.f===i)]),['Geen duidelijk
 for(const[titel,l]of groepen){if(!l.length)continue;m.append(h(titel));for(const x of l){const t=D.tips[x.k]||{name:x.k,text:''};
 const box=el('details',{className:'box'},el('summary',{},`${t.name} · ${x.n}×${t.text?' · advies ✓':''}`)),max=Math.max(...x.r)||1;
 x.a.forEach((c,i)=>{const bar=el('i');bar.style.width=Math.round(x.r[i]/max*100)+'%';box.append(el('div',{className:'bar'},el('span',{},`${FASE[i]}: ${c}×`),el('b',{},bar)))});
-const sc=score(x.k);if(sc)box.append(p(sc));box.append(field(t.text,v=>{t.text=v;D.tips[x.k]=t;},'Wat helpt mij?',true));m.append(box)}}
+const sc=score(x.k);if(sc)box.append(p(sc));box.append(field(t.text,v=>{t.text=v;D.tips[x.k]=t;},'Wat helpt mij?',true));box.append(pinKnop(x.k));m.append(box)}}
 m.append(p('De balk houdt rekening met hoe lang een fase duurt. Dit is geen medisch advies.'),h('Nieuw symptoom'),adder('Symptoom',v=>D.tips[v.toLowerCase()]||(D.tips[v.toLowerCase()]={name:v,text:''})))};
 const oudC2=views.Cyclus;
 views.Cyclus=()=>{oudC2();const{st,len}=cyc(),last=st[st.length-1];if(!last)return;const P=patronen(),blok=[];
@@ -228,11 +234,26 @@ views.Inzicht=()=>{m.append(el('h1',{},'Inzicht'),el('div',{className:'kies'},..
 if(deel==='Maand')maand();else if(deel==='Jaar')jaarblik();else if(deel==='Huisarts')huisarts();else zoekView()};
 const i1=views.Instellingen;delete views.Instellingen;views.Instellingen=i1;
 const KORT=['Menstruatie','Folliculair','Eisprong','PMS'];
-const HINT=['Rustig aan.','Goede dagen voor lastige of nieuwe dingen.','Goede dagen voor gesprekken en samen zijn.','Houd ruimte vrij voor rust.'];
-const v2=views.Vandaag;
-views.Vandaag=()=>{v2();const box=el('div',{className:'box'},el('b',{},'Komende 7 dagen'));let vorige;m.insertBefore(el('small',{},'Versie 12'),m.children[0]||null);if(!cyc().st.length)box.append(el('div',{},'Vul bij Cyclus eerst een menstruatie in.'));
-for(let i=0;i<7;i++){const d=add(today(),i),f=fv(d);if(f===undefined)continue;box.append(el('div',{className:'row'},el('span',{},nl(d,{weekday:'short',day:'numeric',month:'short'})),el('span',{},KORT[f])));if(f!==vorige){box.append(el('small',{},HINT[f]));vorige=f}}
-m.insertBefore(box,m.children[2]||null)};
+const HINT=['Rustig aan, wees mild voor jezelf.','Goede dagen voor lastige of nieuwe dingen.','Goede dagen voor gesprekken en samen zijn.','Houd ruimte vrij voor rust.'];
+const KLEUR=['#4c2a85','#7c5cc4','#9a4fb0','#6a3fa8'];
+function cycdag(d){const{st,len}=cyc(),s=st.filter(x=>x<=d).pop();if(s)return Math.round((at(d)-at(s))/864e5)%len+1}
+const opDag=d=>{const f=fv(d),n=cycdag(d);return(D.remind||[]).filter(r=>r.f===f&&n-begin(cyc().len)[f]+1===r.n)};
+function pinKnop(k){D.pin=D.pin||{};return btn(D.pin[k]?'✓ In mijn week':'+ Zet in mijn week',()=>{D.pin[k]?delete D.pin[k]:D.pin[k]=true;save();render()},D.pin[k]?'p':'')}
+function week(){m.append(el('h1',{},'Mijn week'),el('small',{},'Versie 14'));
+if(!cyc().st.length){m.append(el('div',{className:'box'},'Vul bij Cyclus eerst een menstruatie in, of importeer Maya via ⚙.'));return}
+const P=patronen(),pin=D.pin||{},vast=P.filter(x=>pin[x.k]),tip=x=>D.tips[x.k]?.text||'';
+const regel=x=>el('div',{className:'tip'},el('b',{},D.tips[x.k]?.name||x.k),tip(x)?' · '+tip(x):'');
+const f0=fv(today()),held=el('div',{className:'held'},el('small',{},'Vandaag · cyclusdag '+cycdag(today())),el('strong',{},KORT[f0]),el('span',{},HINT[f0]));held.style.background=KLEUR[f0];m.append(held);
+let blok,vorige;for(let i=0;i<7;i++){const d=add(today(),i),f=fv(d);if(f!==vorige){vorige=f;blok=el('section',{className:'fase'},el('h2',{},KORT[f]),el('p',{},HINT[f]));blok.style.setProperty('--c',KLEUR[f]);vast.filter(x=>x.f===f).forEach(x=>blok.append(regel(x)));m.append(blok)}
+const r=opDag(d),info=el('div',{},...r.map(x=>el('div',{className:'her'},'🔔 '+x.t)));if(!r.length)info.append(el('span',{className:'leeg'},'—'));
+blok.append(el('div',{className:'dag'+(i?'':' nu')},el('div',{className:'datum'},el('small',{},nl(d,{weekday:'short'})),el('b',{},String(+d.slice(8)))),info))}
+const altijd=vast.filter(x=>x.f===undefined);if(altijd.length)m.append(h('Altijd goed om te weten'),...altijd.map(regel));
+const meer=P.filter(x=>!pin[x.k]&&tip(x));m.append(h('Advies toevoegen'));
+if(meer.length)meer.forEach(x=>m.append(el('div',{className:'box'},el('b',{},D.tips[x.k].name),el('div',{},tip(x)),el('small',{},x.f===undefined?'Geen vaste fase':'Past bij: '+KORT[x.f]),el('br'),pinKnop(x.k))));
+else m.append(p(vast.length?'Al je advies staat in je week.':'Schrijf eerst bij Advies op wat je helpt bij een symptoom.'));
+if(vast.length)m.append(h('Nu in je week'),el('div',{className:'kies'},...vast.map(x=>btn((D.tips[x.k]?.name||x.k)+' ×',()=>{delete D.pin[x.k];save();render()}))));
+m.append(h('Herinneringen'),btn('+ Nieuwe herinnering',()=>{tab='Cyclus';render();[...m.children].find(e=>e.textContent==='Herinneringen')?.scrollIntoView()}))}
+const rest=Object.entries(views);rest.forEach(([k])=>delete views[k]);views.Week=week;rest.forEach(([k,v])=>views[k]=v);tab='Week';
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 navigator.storage?.persist?.();
