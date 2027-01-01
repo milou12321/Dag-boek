@@ -80,9 +80,17 @@ function parse(text,word){const M='jan feb ma?r apr m(?:ay|ei) jun jul aug sep o
 const mk=(y,mo,d)=>{const x=new Date(y,mo-1,d,12);if(y>2000&&x.getMonth()===mo-1&&x.getDate()===+d&&iso(x)<=iso(new Date()))return iso(x)};
 const mnd=n=>M.findIndex(r=>RegExp('^'+r,'i').test(n))+1;
 for(const line of text.split('\n')){if(word&&!line.toLowerCase().includes(word.toLowerCase()))continue;
-const f=[...line.matchAll(/(\d{4})-(\d\d?)-(\d\d?)|(\d\d?)[-\/.](\d\d?)[-\/.](\d{4})|(\d\d?)[ -]([a-z]{3,})\.?[ -,]+(\d{4})|([a-z]{3,})\.? (\d\d?),? (\d{4})/gi)].map(a=>a[1]?mk(+a[1],+a[2],+a[3]):a[4]?mk(+a[6],+a[5],+a[4]):a[7]?mk(+a[9],mnd(a[8]),+a[7]):mk(+a[12],mnd(a[10]),+a[11])).filter(Boolean);
+const f=[...line.matchAll(/(\d{4})-(\d\d?)-(\d\d?)|(\d\d?)[-\/.](\d\d?)[-\/.](\d{4})|(\d\d?)[ -]([a-z]{3,})\.?[ ,-]+(\d{4})|([a-z]{3,})\.? (\d\d?),? (\d{4})/gi)].map(a=>a[1]?mk(+a[1],+a[2],+a[3]):a[4]?mk(+a[6],+a[5],+a[4]):a[7]?mk(+a[9],mnd(a[8]),+a[7]):mk(+a[12],mnd(a[10]),+a[11])).filter(Boolean);
 if(f.length===2&&f[1]>f[0]&&at(f[1])-at(f[0])<12*864e5)for(let d=f[0];d<=f[1];d=add(d,1))out.add(d);else f.forEach(d=>out.add(d))}
 return[...out].sort()}
+const NL={breast_tenderness:'gevoelige borsten',sweaty:'zweten',cramps:'krampen',headache:'hoofdpijn',swelling:'zwelling',mucus:'afscheiding',achy:'pijnlijk',bloated:'opgeblazen',constipation:'verstopping',tired:'moe',nausea:'misselijk',gas:'winderigheid',acne:'acne',weak:'slap',irritated:'geïrriteerd',cranky:'humeurig',frustrated:'gefrustreerd',sleepy:'slaperig',forgetful:'vergeetachtig',emotional:'emotioneel',peaceful:'vredig',happy:'blij',lazy:'futloos',anxious:'angstig',stressed:'gestrest'};
+function maya(text){const out={period:[],sym:{}};let sec='';
+for(const raw of text.split('\n')){const l=raw.trim();if(/^[a-z_]+$/.test(l)){if(l!=='date')sec=l;continue}
+if(sec==='history_dates')out.period.push(...parse(l,''));
+else if(sec==='symptoms'||sec==='moods'){const[a,...r]=l.split(','),d=parse(a,'')[0];if(d)for(const x of r){const k=x.trim();if(k)(out.sym[d]=out.sym[d]||new Set()).add(NL[k]||k.replace(/_/g,' '))}}}
+return out}
+function alertOk(){m.prepend(el('div',{className:'box'},'Maya-gegevens toegevoegd.'));scrollTo(0,0)}
+function voegSym(sym){for(const[d,set]of Object.entries(sym)){const v=D.days[d]||(D.days[d]={sym:[],dank:['','','','',''],note:''});const er=new Set(v.sym.map(x=>x.toLowerCase()));for(const x of set)if(!er.has(x.toLowerCase()))v.sym.push(x)}}
 function ics(sel){const{st,len}=cyc(),last=st[st.length-1],L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Dagboek//NL'];
 const esc=s=>s.replace(/([\\;,])/g,'\\$1').replace(/\n/g,'\\n');
 for(let c=0;c<5;c++)sel.forEach(r=>{const d=add(last,c*len+begin(len)[r.f]-1+r.n-1);if(d<today()||d>add(today(),100))return;
@@ -97,12 +105,12 @@ f.setAttribute('aria-label','Fase');n.setAttribute('aria-label','Dag binnen de f
 m.append(el('div',{className:'row'},f,n),t,btn('Voeg herinnering toe',()=>{if(t.value.trim()){D.remind.push({f:+f.value,n:Math.max(1,+n.value||1),t:t.value.trim()});save();render()}}),
 btn('Zet in mijn agenda',()=>{if(!cyc().st.length||!D.remind.length){msg.textContent='Noteer eerst een menstruatie en minstens één herinnering.';return}
 const a=el('a',{href:URL.createObjectURL(new Blob([ics(D.remind)],{type:'text/calendar'})),download:'cyclus.ics'});document.body.append(a);a.click();a.remove()},'p'),msg);
-m.append(h('Importeren uit Maya'),p('Kies je exportbestand (tekst of CSV) of plak de tekst. Controleer de datums voor je ze toevoegt.'));
+m.append(h('Importeren uit Maya'),p('Kies je exportbestand (tekst of CSV) of plak de tekst. Alleen de afgelopen 2 jaar wordt toegevoegd.'));
 const file=el('input',{type:'file',accept:'.csv,.txt,text/*'}),area=el('textarea',{rows:4,placeholder:'Of plak hier'}),word=el('input',{placeholder:'Alleen regels met dit woord (bv. period)'}),uit=el('div');
 file.onchange=async()=>{if(file.files[0])area.value=await file.files[0].text()};
-m.append(file,area,word,btn('Zoek datums',()=>{const x=parse(area.value,word.value.trim());uit.textContent='';
-uit.append(p(x.length?`${x.length} datums: ${x.map(d=>nl(d,{day:'numeric',month:'short',year:'numeric'})).join(', ')}`:'Geen datums gevonden.'));
-if(x.length)uit.append(btn('Voeg toe als menstruatiedagen',()=>{D.period=[...new Set([...D.period,...x])];save();render()},'p'))}),uit)};
+m.append(file,area,word,btn('Zoek datums',()=>{const my=/history_dates/.test(area.value)&&maya(area.value);const x=my?[...new Set(my.period)].sort():parse(area.value,word.value.trim());const grens=(new Date().getFullYear()-2)+today().slice(4);for(let i=x.length-1;i>=0;i--)if(x[i]<grens)x.splice(i,1);if(my)for(const d in my.sym)if(d<grens)delete my.sym[d];const nS=my?Object.keys(my.sym).length:0;const ook=el('input',{type:'checkbox',checked:true});uit.textContent='';
+uit.append(p(x.length?`${x.length} menstruatiedagen, van ${nl(x[0],{month:'long',year:'numeric'})} tot en met ${nl(x[x.length-1],{day:'numeric',month:'long',year:'numeric'})}.`:'Geen datums gevonden.'));
+if(nS)uit.append(el('label',{className:'row'},ook,el('span',{},`Ook symptomen en stemmingen van ${nS} dagen`)));if(x.length)uit.append(btn('Voeg toe',()=>{D.period=[...new Set([...D.period,...x])];if(nS&&ook.checked)voegSym(my.sym);save();render();alertOk()},'p'))}),uit)};
 const oudA=views.Advies;
 views.Advies=()=>{oudA();m.append(h('Patronen uit je dagboek'));const per={},tel={};
 for(const[d,v]of Object.entries(D.days)){const f=fase(d);for(const s of new Set(v.sym.map(x=>x.toLowerCase()))){tel[s]=(tel[s]||0)+1;if(f!==undefined){per[s]=per[s]||[0,0,0,0];per[s][f]++}}}
