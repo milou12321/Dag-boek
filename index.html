@@ -199,17 +199,7 @@ function verbanden(){const uit=[];for(const[k,n]of Object.entries(MAAT)){const r
 const v1=views.Vandaag;
 views.Vandaag=()=>{v1();const d=day(),na=[...m.children].find(e=>e.textContent==='Notities')||null,blok=[h('Slaap, stress, beweging')];
 for(const[k,n]of Object.entries(MAAT))blok.push(p(k[0].toUpperCase()+k.slice(1)),el('div',{className:'kies'},...n.map((t,i)=>btn(t,()=>{d.m=d.m||{};d.m[k]===i+1?delete d.m[k]:d.m[k]=i+1;save();render()},d.m?.[k]===i+1?'p':''))));
-const plan=[...D.goals.week.filter(g=>g.dag===date).map(g=>g.t),...(D.rustplan||[]).filter(r=>r.d===date).map(r=>'Rustmoment: '+r.t)];
-if(plan.length)blok.push(el('div',{className:'box'},el('b',{},'Gepland voor deze dag'),'\n• '+plan.join('\n• ')));
 blok.forEach(e=>m.insertBefore(e,na))};
-const PLAN=['Rustig aan: weinig afspraken, warmte en slaap.','Ruimte voor nieuwe dingen en lastige taken.','Goed moment voor gesprekken en samen dingen doen.','Afronden, minder plannen, extra rust.'];
-const g1=views.Doelen;
-views.Doelen=()=>{g1();m.append(h('Plannen met je cyclus'));if(!cyc().st.length){m.append(p('Noteer eerst een menstruatie bij Cyclus.'));return}
-D.plan=D.plan||{};D.rustplan=D.rustplan||[];const w=maandag(today()),week=[0,1,2,3,4,5,6].map(i=>add(w,i)),opt=week.map(d=>[d,`${nl(d,{weekday:'short'})} · ${FASE[fv(d)]??'?'}`]);
-for(const f of new Set(week.map(fv)))if(f!==undefined)m.append(p(FASE[f]+': mijn aanpak'),field(D.plan[f]??PLAN[f],v=>D.plan[f]=v,'Mijn aanpak',true));
-D.goals.week.forEach(g=>m.append(el('div',{className:'row'},el('span',{},g.t),kies('Dag voor '+g.t,[['','Welke dag?'],...opt],g.dag,v=>g.dag=v))));
-let rd=today(),rt=RUST[0][0];m.append(h('Rustmoment inplannen'),el('div',{className:'row'},kies('Dag',opt,rd,v=>rd=v),kies('Soort rust',RUST.map(r=>[r[0],r[0]]),rt,v=>rt=v)),btn('Plan in',()=>{D.rustplan.push({d:rd,t:rt});save();render()},'p'));
-D.rustplan.forEach((r,i)=>{if(r.d>=w)m.append(el('div',{className:'row'},el('span',{},`${nl(r.d,{weekday:'long'})}: ${r.t}`),btn('Wis',()=>{D.rustplan.splice(i,1);save();render()})))})};
 let deel='Maand',mnd=today().slice(0,7),jaar=+today().slice(0,4),vraag='';
 const zoekView=views.Terug;delete views.Terug;
 function maand(){const stap=n=>{const d=at(mnd+'-15');d.setMonth(d.getMonth()+n);mnd=iso(d).slice(0,7);render()};
@@ -237,6 +227,12 @@ try{if(navigator.canShare?.({files:[f]}))await navigator.share({files:[f]});else
 views.Inzicht=()=>{m.append(el('h1',{},'Inzicht'),el('div',{className:'kies'},...['Maand','Jaar','Huisarts','Zoeken'].map(k=>btn(k,()=>{deel=k;render()},k===deel?'p':''))));
 if(deel==='Maand')maand();else if(deel==='Jaar')jaarblik();else if(deel==='Huisarts')huisarts();else zoekView()};
 const i1=views.Instellingen;delete views.Instellingen;views.Instellingen=i1;
+const KORT=['Menstruatie','Folliculair','Eisprong','PMS'];
+const HINT=['Rustig aan.','Goede dagen voor lastige of nieuwe dingen.','Goede dagen voor gesprekken en samen zijn.','Houd ruimte vrij voor rust.'];
+const v2=views.Vandaag;
+views.Vandaag=()=>{v2();const box=el('div',{className:'box'},el('b',{},'Komende 7 dagen'));let vorige;m.insertBefore(el('small',{},'Versie 12'),m.children[0]||null);if(!cyc().st.length)box.append(el('div',{},'Vul bij Cyclus eerst een menstruatie in.'));
+for(let i=0;i<7;i++){const d=add(today(),i),f=fv(d);if(f===undefined)continue;box.append(el('div',{className:'row'},el('span',{},nl(d,{weekday:'short',day:'numeric',month:'short'})),el('span',{},KORT[f])));if(f!==vorige){box.append(el('small',{},HINT[f]));vorige=f}}
+m.insertBefore(box,m.children[2]||null)};
 render();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 navigator.storage?.persist?.();
